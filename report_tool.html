@@ -1,0 +1,457 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>네이버 광고 보고서 생성기</title>
+<style>
+  :root {
+    --navy: #002060;
+    --navy-light: #103a8c;
+    --bg: #f5f6f8;
+    --card: #ffffff;
+    --border: #e1e4ea;
+    --text: #1a1d29;
+    --text-sub: #6b7280;
+    --green: #15803d;
+    --green-bg: #ecfdf3;
+    --amber: #b45309;
+    --amber-bg: #fffbeb;
+    --red: #b91c1c;
+    --red-bg: #fef2f2;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Pretendard", "Malgun Gothic", sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    line-height: 1.5;
+  }
+  .topbar {
+    background: var(--navy);
+    color: white;
+    padding: 18px 28px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .topbar h1 { font-size: 17px; font-weight: 600; margin: 0; }
+  .topbar .sub { font-size: 12px; opacity: 0.75; }
+
+  .wrap { max-width: 760px; margin: 0 auto; padding: 28px 20px 80px; }
+
+  .card {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 22px 24px;
+    margin-bottom: 16px;
+  }
+  .card h2 {
+    font-size: 14px;
+    font-weight: 600;
+    margin: 0 0 4px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card .desc { font-size: 12.5px; color: var(--text-sub); margin: 0 0 16px; }
+
+  .badge {
+    font-size: 10.5px;
+    font-weight: 600;
+    padding: 2px 7px;
+    border-radius: 4px;
+  }
+  .badge.required { background: var(--red-bg); color: var(--red); }
+  .badge.optional { background: var(--bg); color: var(--text-sub); border: 1px solid var(--border); }
+
+  label.field {
+    display: block;
+    font-size: 12.5px;
+    font-weight: 500;
+    margin-bottom: 6px;
+    color: var(--text);
+  }
+  input[type="text"] {
+    width: 100%;
+    padding: 9px 11px;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    font-size: 13px;
+    margin-bottom: 14px;
+    font-family: inherit;
+  }
+  input[type="text"]:focus { outline: 2px solid var(--navy-light); outline-offset: -1px; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+
+  .drop {
+    border: 1.5px dashed var(--border);
+    border-radius: 8px;
+    padding: 14px;
+    text-align: center;
+    font-size: 12.5px;
+    color: var(--text-sub);
+    cursor: pointer;
+    transition: all .15s;
+    margin-bottom: 6px;
+    background: #fafbfc;
+  }
+  .drop:hover, .drop.dragover { border-color: var(--navy-light); background: #eef2fb; color: var(--navy); }
+  .drop.filled { border-style: solid; border-color: var(--green); background: var(--green-bg); color: var(--green); }
+  .drop input[type="file"] { display: none; }
+  .drop .fname { font-weight: 600; margin-top: 2px; word-break: break-all; }
+
+  .csv-item { margin-bottom: 16px; }
+  .csv-item:last-child { margin-bottom: 0; }
+  .csv-label-row { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+  .csv-label-row .field { margin: 0; }
+
+  details.group { border: none; }
+  details.group summary {
+    cursor: pointer;
+    font-size: 13px;
+    font-weight: 600;
+    padding: 4px 0;
+    list-style: none;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-sub);
+  }
+  details.group summary::-webkit-details-marker { display: none; }
+  details.group summary::before { content: "▸"; transition: transform .15s; }
+  details.group[open] summary::before { transform: rotate(90deg); }
+  details.group[open] summary { color: var(--text); margin-bottom: 12px; }
+
+  .btn-primary {
+    width: 100%;
+    background: var(--navy);
+    color: white;
+    border: none;
+    border-radius: 8px;
+    padding: 15px;
+    font-size: 15px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background .15s;
+  }
+  .btn-primary:hover { background: var(--navy-light); }
+  .btn-primary:disabled { background: #b9bdc7; cursor: not-allowed; }
+
+  .status-box {
+    margin-top: 18px;
+    border-radius: 8px;
+    padding: 16px 18px;
+    font-size: 13px;
+    display: none;
+  }
+  .status-box.show { display: block; }
+  .status-box.loading { background: var(--bg); border: 1px solid var(--border); }
+  .status-box.success { background: var(--green-bg); border: 1px solid #bbf0cf; }
+  .status-box.error { background: var(--red-bg); border: 1px solid #fbcaca; }
+
+  .status-box .title { font-weight: 600; margin-bottom: 8px; display: flex; align-items: center; gap: 8px; }
+  .status-box.success .title { color: var(--green); }
+  .status-box.error .title { color: var(--red); }
+
+  .log-area {
+    background: #1a1d29;
+    color: #d1d5db;
+    font-family: "SF Mono", Consolas, monospace;
+    font-size: 11.5px;
+    border-radius: 6px;
+    padding: 12px 14px;
+    max-height: 220px;
+    overflow-y: auto;
+    white-space: pre-wrap;
+    margin-top: 10px;
+    line-height: 1.7;
+  }
+
+  .download-btn {
+    display: inline-block;
+    margin-top: 10px;
+    background: var(--green);
+    color: white;
+    text-decoration: none;
+    padding: 10px 18px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 600;
+  }
+  .download-btn:hover { opacity: 0.9; }
+
+  .spinner {
+    display: inline-block;
+    width: 14px; height: 14px;
+    border: 2px solid var(--border);
+    border-top-color: var(--navy);
+    border-radius: 50%;
+    animation: spin 0.7s linear infinite;
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .hint {
+    font-size: 11.5px;
+    color: var(--text-sub);
+    background: var(--bg);
+    border-radius: 6px;
+    padding: 8px 10px;
+    margin-top: 4px;
+    line-height: 1.6;
+  }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div>
+    <h1>네이버 광고 보고서 생성기</h1>
+    <div class="sub">다차원보고서 CSV → 월간 보고서 xlsx 자동 생성</div>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <form id="reportForm">
+
+    <!-- 기본 정보 -->
+    <div class="card">
+      <h2>기본 정보</h2>
+      <p class="desc">이전 달 결과 파일을 템플릿으로 올리면 됩니다. 처음이라면 원본 양식 파일을 올려주세요.</p>
+
+      <div class="row2">
+        <div>
+          <label class="field">보고서 월 <span style="color:var(--red)">*</span></label>
+          <input type="text" id="month" placeholder="2026.06" required>
+        </div>
+        <div>
+          <label class="field">광고주명</label>
+          <input type="text" id="advertiser" placeholder="단지네일">
+        </div>
+      </div>
+
+      <label class="field">템플릿 (이전 달 결과 또는 원본 양식) <span style="color:var(--red)">*</span></label>
+      <div class="drop" data-target="template">
+        <div class="placeholder">클릭하거나 파일을 끌어다 놓으세요 (.xlsx)</div>
+        <input type="file" accept=".xlsx" data-name="template">
+      </div>
+    </div>
+
+    <!-- 필수 CSV -->
+    <div class="card">
+      <h2>전체 성과 <span class="badge required">필수</span></h2>
+      <p class="desc">파워링크/쇼핑검색 시계열, 요약 시트의 핵심 데이터입니다.</p>
+
+      <div class="csv-item">
+        <div class="csv-label-row">
+          <label class="field">전체성과 — 주간</label>
+        </div>
+        <div class="drop" data-target="csv01">
+          <div class="placeholder">캠페인유형 + 주별 CSV</div>
+          <input type="file" accept=".csv" data-name="csv01">
+        </div>
+      </div>
+
+      <div class="csv-item">
+        <div class="csv-label-row">
+          <label class="field">전체성과 — 일별</label>
+          <span class="badge optional">권장</span>
+        </div>
+        <div class="drop" data-target="csv02">
+          <div class="placeholder">캠페인유형 + 일별 CSV</div>
+          <input type="file" accept=".csv" data-name="csv02">
+        </div>
+      </div>
+    </div>
+
+    <!-- 선택 CSV들 -->
+    <div class="card">
+      <details class="group">
+        <summary>PC/모바일, 성별, 연령별 <span class="badge optional">선택</span></summary>
+
+        <div class="csv-item">
+          <label class="field">캠페인유형 + PC/모바일 매체 + 주별</label>
+          <div class="drop" data-target="csv_pcmo">
+            <div class="placeholder">CSV 선택</div>
+            <input type="file" accept=".csv" data-name="csv_pcmo">
+          </div>
+        </div>
+
+        <div class="csv-item">
+          <label class="field">성별 + 일별</label>
+          <div class="hint">⚠ 성별/연령대는 "주별"로 받으면 비활성화될 수 있습니다 — "일별"로 받아주세요.</div>
+          <div class="drop" data-target="csv_gender">
+            <div class="placeholder">CSV 선택</div>
+            <input type="file" accept=".csv" data-name="csv_gender">
+          </div>
+        </div>
+
+        <div class="csv-item">
+          <label class="field">연령대 + 일별</label>
+          <div class="drop" data-target="csv_age">
+            <div class="placeholder">CSV 선택</div>
+            <input type="file" accept=".csv" data-name="csv_age">
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details class="group">
+        <summary>키워드 / 검색어 <span class="badge optional">선택</span></summary>
+
+        <div class="csv-item">
+          <label class="field">키워드 + PC/모바일 매체 + 주별</label>
+          <div class="drop" data-target="csv_kw">
+            <div class="placeholder">CSV 선택 (1개)</div>
+            <input type="file" accept=".csv" data-name="csv_kw">
+          </div>
+        </div>
+
+        <div class="csv-item">
+          <label class="field">검색어 + PC/모바일 매체 + 주별</label>
+          <div class="hint">⚠ 데이터양이 많아 주차별로 나눠 받아야 합니다 — 최대 5개(주차별) 한번에 선택 가능합니다.</div>
+          <div class="drop" data-target="csv_st" data-multi="true">
+            <div class="placeholder">CSV 여러 개 선택 (주차별)</div>
+            <input type="file" accept=".csv" multiple data-name="csv_st">
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <div class="card">
+      <details class="group">
+        <summary>쇼핑그룹 / 전환검색어 <span class="badge optional">선택</span></summary>
+
+        <div class="csv-item">
+          <label class="field">캠페인 + 광고그룹 + 주별</label>
+          <div class="drop" data-target="csv_group">
+            <div class="placeholder">CSV 선택 (1개)</div>
+            <input type="file" accept=".csv" data-name="csv_group">
+          </div>
+        </div>
+
+        <div class="csv-item">
+          <label class="field">광고그룹 + 검색어 (월간, 전환검색어 섹션용)</label>
+          <div class="hint">⚠ 데이터양이 많아 주차별로 나눠 받아야 합니다 — 최대 5개(주차별) 한번에 선택 가능합니다.</div>
+          <div class="drop" data-target="csv_grp_st" data-multi="true">
+            <div class="placeholder">CSV 여러 개 선택 (주차별)</div>
+            <input type="file" accept=".csv" multiple data-name="csv_grp_st">
+          </div>
+        </div>
+      </details>
+    </div>
+
+    <button type="submit" class="btn-primary" id="submitBtn">보고서 생성</button>
+
+  </form>
+
+  <div class="status-box" id="statusBox">
+    <div class="title" id="statusTitle"></div>
+    <div id="statusBody"></div>
+  </div>
+
+</div>
+
+<script>
+const files = {}; // name -> File or File[]
+
+document.querySelectorAll('.drop').forEach(drop => {
+  const input = drop.querySelector('input[type="file"]');
+  const name = drop.dataset.target;
+  const isMulti = drop.dataset.multi === 'true';
+  const placeholder = drop.querySelector('.placeholder');
+  const originalText = placeholder.textContent;
+
+  drop.addEventListener('click', () => input.click());
+
+  drop.addEventListener('dragover', e => { e.preventDefault(); drop.classList.add('dragover'); });
+  drop.addEventListener('dragleave', () => drop.classList.remove('dragover'));
+  drop.addEventListener('drop', e => {
+    e.preventDefault();
+    drop.classList.remove('dragover');
+    input.files = e.dataTransfer.files;
+    handleFiles();
+  });
+
+  input.addEventListener('change', handleFiles);
+
+  function handleFiles() {
+    const fl = input.files;
+    if (!fl || fl.length === 0) return;
+    if (isMulti) {
+      files[name] = Array.from(fl);
+      placeholder.innerHTML = `<div class="fname">✓ ${fl.length}개 파일 선택됨</div>`;
+    } else {
+      files[name] = fl[0];
+      placeholder.innerHTML = `<div class="fname">✓ ${fl[0].name}</div>`;
+    }
+    drop.classList.add('filled');
+  }
+});
+
+const form = document.getElementById('reportForm');
+const submitBtn = document.getElementById('submitBtn');
+const statusBox = document.getElementById('statusBox');
+const statusTitle = document.getElementById('statusTitle');
+const statusBody = document.getElementById('statusBody');
+
+form.addEventListener('submit', async (e) => {
+  e.preventDefault();
+
+  const month = document.getElementById('month').value.trim();
+  if (!month) { alert('보고서 월을 입력해주세요. (예: 2026.06)'); return; }
+  if (!files.template) { alert('템플릿 파일을 선택해주세요.'); return; }
+  if (!files.csv01) { alert('전체성과(주간) CSV는 필수입니다.'); return; }
+
+  const fd = new FormData();
+  fd.append('month', month);
+  fd.append('advertiser', document.getElementById('advertiser').value.trim());
+
+  for (const [key, val] of Object.entries(files)) {
+    if (Array.isArray(val)) {
+      val.forEach(f => fd.append(key, f));
+    } else {
+      fd.append(key, val);
+    }
+  }
+
+  submitBtn.disabled = true;
+  submitBtn.textContent = '생성 중...';
+  statusBox.className = 'status-box show loading';
+  statusTitle.innerHTML = '<span class="spinner"></span> 보고서를 생성하고 있습니다...';
+  statusBody.innerHTML = '<div class="hint">데이터 양에 따라 수 초~수십 초 걸릴 수 있습니다.</div>';
+
+  try {
+    const res = await fetch('/generate', { method: 'POST', body: fd });
+    const data = await res.json();
+
+    if (!res.ok || data.error) {
+      statusBox.className = 'status-box show error';
+      statusTitle.textContent = '✗ 생성 실패';
+      statusBody.innerHTML = `<div>${data.error || '알 수 없는 오류'}</div>`;
+    } else {
+      statusBox.className = 'status-box show success';
+      statusTitle.textContent = '✓ 보고서 생성 완료';
+      statusBody.innerHTML = `
+        <a class="download-btn" href="${data.download_url}" download>${data.filename} 다운로드</a>
+        <div class="log-area">${(data.log || []).join('\\n')}</div>
+      `;
+    }
+  } catch (err) {
+    statusBox.className = 'status-box show error';
+    statusTitle.textContent = '✗ 서버 연결 실패';
+    statusBody.innerHTML = `<div>${err.message}<br>서버(report_server.py)가 실행 중인지 확인해주세요.</div>`;
+  } finally {
+    submitBtn.disabled = false;
+    submitBtn.textContent = '보고서 생성';
+  }
+});
+</script>
+
+</body>
+</html>

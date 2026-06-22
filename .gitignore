@@ -1,0 +1,16 @@
+# 보고서 작업 파일 (CSV, 결과 xlsx) — 광고주 데이터이므로 절대 올리지 않음
+_uploads/
+_outputs/
+*.csv
+*.xlsx
+!example/*.xlsx
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS
+.DS_Store
+Thumbs.db
